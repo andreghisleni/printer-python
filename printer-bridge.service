@@ -1,0 +1,26 @@
+[Unit]
+Description=Printer Bridge - Ponte local de impressao USB
+After=network.target
+After=local-fs.target
+
+[Service]
+Type=simple
+User=auto-pdv
+Group=auto-pdv
+WorkingDirectory=/opt/auto-pdv-printer-bridge
+EnvironmentFile=/opt/auto-pdv-printer-bridge/.env
+ExecStart=/opt/auto-pdv-printer-bridge/.venv/bin/python -m app.main
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=printer-bridge
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/auto-pdv-printer-bridge
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
