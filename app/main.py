@@ -2,8 +2,10 @@
 
 import logging
 import time
+import uuid
 
 from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
@@ -21,6 +23,15 @@ logging.basicConfig(
 logger = logging.getLogger("printer-bridge")
 
 app = FastAPI(title="Printer Bridge", version=__version__)
+
+origins = [o.strip() for o in settings.allowed_origins.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins or ["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.exception_handler(PrinterError)
@@ -63,6 +74,7 @@ async def health():
 
 
 @app.post("/imprimir")
+@app.post("/print")
 async def imprimir(request: Request):
     content_type = request.headers.get("content-type", "")
     if content_type != "application/octet-stream":
@@ -70,11 +82,7 @@ async def imprimir(request: Request):
 
         raise InvalidContentTypeError(content_type)
 
-    job_id = request.headers.get("x-print-job-id", "")
-    if not job_id:
-        from app.errors import MissingJobIdError
-
-        raise MissingJobIdError()
+    job_id = request.headers.get("x-print-job-id", "") or str(uuid.uuid4())
 
     body = await request.body()
     if not body:
@@ -141,6 +149,11 @@ async def shutdown():
 
 def run():
     import uvicorn
+
+    from app.printer_setup import interactive_setup
+
+    global settings
+    settings = interactive_setup(settings)
 
     logger.info(
         "Iniciando Printer Bridge v%s em %s:%d",

@@ -1,6 +1,7 @@
 """Transporte USB direto via pyusb."""
 
 import logging
+import time
 import usb.core
 import usb.util
 
@@ -8,6 +9,9 @@ from app.config import Settings
 from app.errors import PrinterUnavailableError, TransportError
 
 logger = logging.getLogger(__name__)
+
+MAX_RETRIES = 3
+RETRY_DELAY = 2.0
 
 
 class USBPrinterTransport:
@@ -58,6 +62,7 @@ class USBPrinterTransport:
     @property
     def is_available(self) -> bool:
         try:
+            self._release_device()
             dev = self._find_device()
             if dev is None:
                 return False
@@ -71,23 +76,41 @@ class USBPrinterTransport:
         if not data:
             return
 
-        try:
-            dev = self._get_device()
-        except PrinterUnavailableError:
-            raise
-        except Exception as e:
-            raise TransportError(f"Falha ao acessar dispositivo USB: {e}")
+        last_error = None
+        for attempt in range(MAX_RETRIES):
+            try:
+                self._release_device()
+                dev = self._get_device()
+            except PrinterUnavailableError:
+                raise
+            except Exception as e:
+                raise TransportError(f"Falha ao acessar dispositivo USB: {e}")
 
-        try:
-            endpoint = self._get_write_endpoint(dev)
-            endpoint.write(data)
-            logger.info("Enviados %d bytes para USB", len(data))
-        except usb.core.USBError as e:
-            self._device = None
-            raise TransportError(f"Erro USB ao enviar dados: {e}")
-        except Exception as e:
-            self._device = None
-            raise TransportError(f"Erro inesperado ao enviar dados: {e}")
+            try:
+                endpoint = self._get_write_endpoint(dev)
+                endpoint.write(b"\x1b\x40")
+                time.sleep(0.1)
+                endpoint.write(data)
+                logger.info("Enviados %d bytes para USB", len(data))
+                return
+            except usb.core.USBError as e:
+                last_error = e
+                self._device = None
+                if "busy" in str(e).lower() and attempt < MAX_RETRIES - 1:
+                    logger.warning(
+                        "USB busy (tentativa %d/%d), aguardando %.1fs...",
+                        attempt + 1,
+                        MAX_RETRIES,
+                        RETRY_DELAY,
+                    )
+                    time.sleep(RETRY_DELAY)
+                    continue
+                raise TransportError(f"Erro USB ao enviar dados: {e}")
+            except Exception as e:
+                self._device = None
+                raise TransportError(f"Erro inesperado ao enviar dados: {e}")
+
+        raise TransportError(f"Erro USB ao enviar dados: {last_error}")
 
     def _get_write_endpoint(self, dev):
         cfg = dev.get_active_configuration()
@@ -104,6 +127,9 @@ class USBPrinterTransport:
         )
 
     def close(self):
+        self._release_device()
+
+    def _release_device(self):
         if self._device is not None:
             try:
                 usb.util.dispose_resources(self._device)

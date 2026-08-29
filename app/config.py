@@ -30,7 +30,7 @@ def _parse_int(value: str | None, default: int | None = None) -> int | None:
 def load_settings() -> Settings:
     from dotenv import load_dotenv
 
-    load_dotenv()
+    load_dotenv(override=True)
     return Settings(
         host=os.getenv("BRIDGE_HOST", "127.0.0.1"),
         port=int(os.getenv("BRIDGE_PORT", "5000")),
