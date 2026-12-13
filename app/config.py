@@ -16,6 +16,7 @@ class Settings:
     allowed_origins: str = ""
     local_print_token: str = ""
     log_level: str = "INFO"
+    log_file: str = ""
 
 
 def _parse_int(value: str | None, default: int | None = None) -> int | None:
@@ -42,4 +43,5 @@ def load_settings() -> Settings:
         allowed_origins=os.getenv("ALLOWED_ORIGINS", ""),
         local_print_token=os.getenv("LOCAL_PRINT_TOKEN", ""),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
+        log_file=os.getenv("LOG_FILE", ""),
     )

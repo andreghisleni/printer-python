@@ -2,3 +2,5 @@ fastapi==0.115.6
 uvicorn[standard]==0.34.0
 python-dotenv==1.0.1
 pyusb==1.2.1
+# Windows: traz a libusb-1.0.dll junto com o pacote (Linux/macOS usam a do sistema)
+libusb-package==1.0.30.1; sys_platform == "win32"

@@ -7,6 +7,7 @@ import sys
 
 from app.config import Settings, load_settings
 from app.transport_usb import USBPrinterTransport
+from app.usb_backend import backend_name
 from app.usb_scanner import scan_usb_devices
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,18 @@ def _update_env_file(env_path: str, vendor_id: int, product_id: int) -> None:
         f.write(content)
 
 
+def _stdin_is_tty() -> bool:
+    """True quando ha um terminal interativo.
+
+    No Windows, ao rodar com pythonw (Tarefa Agendada) sys.stdin e None.
+    """
+    stdin = getattr(sys, "stdin", None)
+    try:
+        return bool(stdin is not None and stdin.isatty())
+    except (AttributeError, ValueError):
+        return False
+
+
 def _try_connect(settings: Settings) -> bool:
     try:
         transport = USBPrinterTransport(settings)
@@ -61,10 +74,20 @@ def _try_connect(settings: Settings) -> bool:
 
 def _select_printer_interactive() -> tuple[int, int] | None:
     print("\nEscaneando dispositivos USB...\n")
-    devices = scan_usb_devices()
+    try:
+        devices = scan_usb_devices()
+    except Exception as e:  # nunca derrubar o startup por causa do scan
+        print(f"Nao foi possivel escanear dispositivos USB: {e}")
+        devices = []
 
     if not devices:
         print("Nenhum dispositivo USB encontrado.")
+        if backend_name() == "missing":
+            print(
+                "\nO backend libusb nao esta disponivel. No Windows instale "
+                "'libusb-package' (ou defina LIBUSB_DLL) e ligue a impressora "
+                "ao driver WinUSB com o Zadig."
+            )
         return None
 
     print("Dispositivos USB encontrados:\n")
@@ -104,7 +127,7 @@ def interactive_setup(settings: Settings) -> Settings:
             return settings
         logger.warning("Impressora configurada nao detectada")
 
-    if not sys.stdin.isatty():
+    if not _stdin_is_tty():
         logger.error(
             "Nenhuma impressora detectada e terminal interativo indisponivel. "
             "Configure PRINTER_USB_VENDOR_ID e PRINTER_USB_PRODUCT_ID no .env"

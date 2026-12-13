@@ -3,6 +3,8 @@
 import logging
 import usb.core
 
+from app.usb_backend import find_devices
+
 logger = logging.getLogger(__name__)
 
 KNOWN_PRINTERS: dict[tuple[int, int], str] = {
@@ -35,7 +37,7 @@ def _vendor_name(vendor_id: int) -> str:
 
 
 def scan_usb_devices() -> list[dict]:
-    devices = usb.core.find(find_all=True)
+    devices = find_devices(find_all=True)
     result = []
     seen = set()
 
@@ -53,7 +55,7 @@ def scan_usb_devices() -> list[dict]:
         else:
             try:
                 product = getattr(dev, "product", None)
-            except (ValueError, usb.core.USBError):
+            except (ValueError, usb.core.USBError, UnicodeDecodeError):
                 product = None
             name = f"{vendor} ({product or 'USB Device'})"
 

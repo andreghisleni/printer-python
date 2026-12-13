@@ -7,6 +7,7 @@ import usb.util
 
 from app.config import Settings
 from app.errors import PrinterUnavailableError, TransportError
+from app.usb_backend import find_devices
 
 logger = logging.getLogger(__name__)
 
@@ -21,12 +22,12 @@ class USBPrinterTransport:
 
     def _find_device(self):
         if self._settings.usb_vendor_id and self._settings.usb_product_id:
-            dev = usb.core.find(
+            dev = find_devices(
                 idVendor=self._settings.usb_vendor_id,
                 idProduct=self._settings.usb_product_id,
             )
         else:
-            dev = usb.core.find(enumerator="usb")
+            dev = find_devices(enumerator="usb")
 
         if dev is None:
             return None

@@ -40,3 +40,9 @@ def test_health_no_secrets_exposed(test_client):
     assert "token" not in text.lower()
     assert "secret" not in text.lower()
     assert "password" not in text.lower()
+
+
+def test_health_shows_usb_backend(test_client):
+    response = test_client.get("/health")
+    data = response.json()
+    assert data["usb_backend"] in {"libusb-package", "LIBUSB_DLL", "system", "missing"}

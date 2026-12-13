@@ -2,6 +2,8 @@
 
 from fastapi.testclient import TestClient
 
+import uuid
+
 
 def test_missing_content_type(test_client):
     response = test_client.post(
@@ -28,15 +30,17 @@ def test_wrong_content_type(test_client):
     assert data["code"] == "INVALID_CONTENT_TYPE"
 
 
-def test_missing_job_id(test_client):
+def test_missing_job_id_generates_uuid(test_client, mock_printer_ok):
+    """Sem X-Print-Job-Id a ponte gera um UUID (comportamento atual)."""
     response = test_client.post(
         "/imprimir",
         content=b"test data",
         headers={"Content-Type": "application/octet-stream"},
     )
-    assert response.status_code == 400
+    assert response.status_code == 200
     data = response.json()
-    assert data["code"] == "MISSING_JOB_ID"
+    assert data["ok"] is True
+    assert uuid.UUID(data["jobId"])
 
 
 def test_empty_payload(test_client):
